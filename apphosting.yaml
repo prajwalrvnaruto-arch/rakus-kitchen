@@ -62,15 +62,18 @@ env:
     availability:
       - RUNTIME
 
-  # ── Secret Server-Side Variables (Injected via Cloud Secret Manager) ──
+  # Not sensitive (the project id and service account address are public
+  # identifiers), so plain values instead of billable Secret Manager versions.
   - variable: FIREBASE_ADMIN_PROJECT_ID
-    secret: FIREBASE_ADMIN_PROJECT_ID
+    value: rakus-kitchen-prod
     availability:
       - RUNTIME
   - variable: FIREBASE_ADMIN_CLIENT_EMAIL
-    secret: FIREBASE_ADMIN_CLIENT_EMAIL
+    value: firebase-adminsdk-fbsvc@rakus-kitchen-prod.iam.gserviceaccount.com
     availability:
       - RUNTIME
+
+  # ── Secret Server-Side Variables (Injected via Cloud Secret Manager) ──
   - variable: FIREBASE_ADMIN_PRIVATE_KEY
     secret: FIREBASE_ADMIN_PRIVATE_KEY
     availability:
