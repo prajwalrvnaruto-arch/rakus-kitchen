@@ -119,3 +119,7 @@ env:
     secret: CASHFREE_SECRET_KEY
     availability:
       - RUNTIME
+  - variable: CASHFREE_WEBHOOK_SECRET
+    secret: CASHFREE_WEBHOOK_SECRET
+    availability:
+      - RUNTIME

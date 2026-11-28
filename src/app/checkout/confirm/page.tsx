@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { getIdToken } from "firebase/auth";
@@ -48,8 +48,19 @@ async function verifyPayment(cashfreeOrderId: string): Promise<Order> {
  * the customer completes (or abandons) payment. We call /api/payments/verify
  * which re-fetches order status from Cashfree directly — the redirect URL is
  * not signed so we never trust the query param alone.
+ *
+ * useSearchParams() needs a Suspense boundary, or `next build` fails to
+ * prerender this route.
  */
 export default function CheckoutConfirmPage() {
+  return (
+    <Suspense fallback={null}>
+      <CheckoutConfirmContent />
+    </Suspense>
+  );
+}
+
+function CheckoutConfirmContent() {
   const { user, loading } = useAuth();
   const { clear } = useCart();
   const router = useRouter();
