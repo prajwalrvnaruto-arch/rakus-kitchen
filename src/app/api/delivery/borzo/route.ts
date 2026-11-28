@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/server/requireAdmin";
 import { createBorzoOrder } from "@/lib/borzo";
+import { adminDb } from "@/lib/server/firebaseAdmin";
 
 export async function POST(request: Request) {
   // Only a signed-in admin may book a delivery.
@@ -20,6 +21,20 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Missing required order parameters for Borzo delivery" },
         { status: 400 },
+      );
+    }
+
+    // Refuse to book twice for the same order (double-click, two admins):
+    // every booking is billable.
+    const existing = await adminDb().collection("orders").where("orderId", "==", body.orderId).limit(1).get();
+    if (existing.empty) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+    const meta = existing.docs[0].data().deliveryMeta;
+    if (meta?.carrierOrderId && !meta?.cancelledAt) {
+      return NextResponse.json(
+        { error: `Delivery already booked (Carrier Order #${meta.carrierOrderId})` },
+        { status: 409 },
       );
     }
 

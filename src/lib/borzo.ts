@@ -40,6 +40,37 @@ export interface BorzoOrderResponse {
 
 const BORZO_API_BASE = process.env.BORZO_API_BASE || "https://robot-in.borzodelivery.com/api/business/1.8";
 
+
+/**
+ * Mock mode (no BORZO_API_KEY) is a dev convenience only. In production a
+ * missing key must fail loudly, otherwise admins would see "booked" orders
+ * for which no courier exists.
+ */
+function isMockMode(apiKey: string | undefined): boolean {
+  if (apiKey && apiKey.trim() !== "") return false;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("BORZO_API_KEY is not configured");
+  }
+  return true;
+}
+
+/** fetch + JSON parse with a timeout so a hung Borzo call cannot hold a request open. */
+async function borzoPost<T>(path: string, apiKey: string, body: unknown): Promise<{ ok: boolean; status: number; data: T }> {
+  const response = await fetch(`${BORZO_API_BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-DV-Auth-Token": apiKey },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  });
+  let data: T;
+  try {
+    data = (await response.json()) as T;
+  } catch {
+    throw new Error(`Borzo API returned a non-JSON response (status ${response.status})`);
+  }
+  return { ok: response.ok, status: response.status, data };
+}
+
 export interface BorzoCalcPoint {
   address: string;
   latitude?: number;
@@ -79,8 +110,8 @@ export async function createBorzoOrder(params: {
 }> {
   const apiKey = process.env.BORZO_API_KEY;
 
-  // Fallback to MOCK mode if BORZO_API_KEY is not configured yet
-  if (!apiKey || apiKey.trim() === "") {
+  // MOCK mode in non-production only (throws in production)
+  if (isMockMode(apiKey) || !apiKey) {
     const mockId = `BORZO-${Date.now().toString().slice(-6)}`;
     return {
       carrierId: "borzo",
@@ -118,16 +149,9 @@ export async function createBorzoOrder(params: {
     ],
   };
 
-  const response = await fetch(`${BORZO_API_BASE}/create-order`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-DV-Auth-Token": apiKey,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const data = (await response.json()) as BorzoOrderResponse;
+  const res = await borzoPost<BorzoOrderResponse>("/create-order", apiKey, payload);
+  const response = { ok: res.ok, status: res.status };
+  const data = res.data;
 
   if (!response.ok || !data.is_successful || !data.order) {
     const errorMsg = formatBorzoErrorResponse(data, response.status);
@@ -162,9 +186,8 @@ export async function calculateBorzoDeliveryFee(params: {
 }): Promise<{ deliveryFee: number; mock?: boolean }> {
   const apiKey = process.env.BORZO_API_KEY;
 
-  // Fallback to MOCK mode if BORZO_API_KEY is not configured yet — mirrors
-  // createBorzoOrder's convention so checkout keeps working in dev.
-  if (!apiKey || apiKey.trim() === "") {
+  // Mirrors createBorzoOrder: mock in dev, throw in production.
+  if (isMockMode(apiKey) || !apiKey) {
     return { deliveryFee: 65, mock: true };
   }
 
@@ -185,16 +208,9 @@ export async function calculateBorzoDeliveryFee(params: {
     ],
   };
 
-  const response = await fetch(`${BORZO_API_BASE}/calculate-order`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-DV-Auth-Token": apiKey,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  const data = (await response.json()) as BorzoCalculateOrderResponse;
+  const res = await borzoPost<BorzoCalculateOrderResponse>("/calculate-order", apiKey, payload);
+  const response = { ok: res.ok, status: res.status };
+  const data = res.data;
 
   if (!response.ok || !data.is_successful || !data.order) {
     const errorMsg = formatBorzoErrorResponse(data as BorzoOrderResponse, response.status);
@@ -229,6 +245,10 @@ export interface BorzoCancelOrderResponse {
  * a courier has visited any address, the call fails and the caller should
  * tell the admin to coordinate with the courier directly instead.
  */
+function carrierIdIsMock(id: string): boolean {
+  return id.startsWith("BORZO-");
+}
+
 export async function cancelBorzoOrder(params: {
   carrierOrderId: string;
 }): Promise<{ status?: string; mock?: boolean }> {
@@ -238,20 +258,20 @@ export async function cancelBorzoOrder(params: {
   // Mock bookings (created when BORZO_API_KEY is unset) have no real Borzo
   // order to cancel — mirror createBorzoOrder's mock convention so cancel
   // still "succeeds" locally in dev.
-  if (!apiKey || apiKey.trim() === "" || Number.isNaN(orderId)) {
+  if (Number.isNaN(orderId)) {
+    // Mock bookings carry non-numeric ids ("BORZO-123456").
+    if (process.env.NODE_ENV === "production" && !carrierIdIsMock(params.carrierOrderId)) {
+      throw new Error("Invalid Borzo order id");
+    }
+    return { status: "canceled", mock: true };
+  }
+  if (isMockMode(apiKey) || !apiKey) {
     return { status: "canceled", mock: true };
   }
 
-  const response = await fetch(`${BORZO_API_BASE}/cancel-order`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-DV-Auth-Token": apiKey,
-    },
-    body: JSON.stringify({ order_id: orderId }),
-  });
-
-  const data = (await response.json()) as BorzoCancelOrderResponse;
+  const res = await borzoPost<BorzoCancelOrderResponse>("/cancel-order", apiKey, { order_id: orderId });
+  const response = { ok: res.ok, status: res.status };
+  const data = res.data;
 
   if (!response.ok || !data.is_successful || !data.order) {
     const errorMsg = formatBorzoErrorResponse(data as BorzoOrderResponse, response.status);

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyBorzoWebhookSignature } from "@/lib/borzo";
-import { claimWebhookEvent } from "@/lib/server/paymentIntents";
+import { claimWebhookEvent, releaseWebhookEvent } from "@/lib/server/paymentIntents";
 import { adminDb } from "@/lib/server/firebaseAdmin";
 import { recordServerAuditLog } from "@/lib/server/auditLogServer";
 import type { OrderStatus, StatusEvent } from "@/types";
@@ -103,30 +103,44 @@ async function handleOrderEvent(payload: BorzoOrderWebhookPayload): Promise<void
   const clientOrderId = order.points?.find((p) => p.client_order_id)?.client_order_id;
   if (!clientOrderId) return;
 
-  const isNew = await claimWebhookEvent(`borzo-order:${order.order_id}:${order.status}`);
+  const eventKey = `borzo-order:${order.order_id}:${order.status}`;
+  const isNew = await claimWebhookEvent(eventKey);
   if (!isNew) return;
 
-  await applyCarrierStatus({
-    orderId: clientOrderId,
-    carrierStatus: order.status,
-    carrierStatusAt: Date.parse(payload.event_datetime) || Date.now(),
-    terminalStatus: ORDER_TERMINAL[order.status],
-  });
+  try {
+    await applyCarrierStatus({
+      orderId: clientOrderId,
+      carrierStatus: order.status,
+      carrierStatusAt: Date.parse(payload.event_datetime) || Date.now(),
+      terminalStatus: ORDER_TERMINAL[order.status],
+    });
+  } catch (err) {
+    // Release the claim so Borzo's retry is processed, not dropped as a duplicate.
+    await releaseWebhookEvent(eventKey);
+    throw err;
+  }
 }
 
 async function handleDeliveryEvent(payload: BorzoDeliveryWebhookPayload): Promise<void> {
   const { delivery } = payload;
   if (!delivery.client_order_id) return;
 
-  const isNew = await claimWebhookEvent(`borzo-delivery:${delivery.delivery_id}:${delivery.status}`);
+  const eventKey = `borzo-delivery:${delivery.delivery_id}:${delivery.status}`;
+  const isNew = await claimWebhookEvent(eventKey);
   if (!isNew) return;
 
-  await applyCarrierStatus({
-    orderId: delivery.client_order_id,
-    carrierStatus: delivery.status,
-    carrierStatusAt: Date.parse(delivery.status_datetime) || Date.now(),
-    terminalStatus: DELIVERY_TERMINAL[delivery.status],
-  });
+  try {
+    await applyCarrierStatus({
+      orderId: delivery.client_order_id,
+      carrierStatus: delivery.status,
+      carrierStatusAt: Date.parse(delivery.status_datetime) || Date.now(),
+      terminalStatus: DELIVERY_TERMINAL[delivery.status],
+    });
+  } catch (err) {
+    // Release the claim so Borzo's retry is processed, not dropped as a duplicate.
+    await releaseWebhookEvent(eventKey);
+    throw err;
+  }
 }
 
 async function applyCarrierStatus(params: {
