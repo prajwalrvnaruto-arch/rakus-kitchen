@@ -289,7 +289,10 @@ export async function cancelBorzoOrder(params: {
  * "sha256=" prefix (per their PHP example: hash_hmac(...) compared directly).
  */
 export function verifyBorzoWebhookSignature(rawBody: string, signatureHeader: string | null): boolean {
-  const secret = process.env.BORZO_WEBHOOK_SECRET;
+  // Trim: a secret stored via `echo ... | gcloud secrets create` carries a
+  // trailing newline, which silently changes every HMAC.
+  const secret = process.env.BORZO_WEBHOOK_SECRET?.trim();
+  signatureHeader = signatureHeader?.trim() ?? null;
   if (!secret || !signatureHeader) return false;
   const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
   const a = Buffer.from(expected, "hex");
