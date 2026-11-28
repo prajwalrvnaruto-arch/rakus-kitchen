@@ -3,6 +3,7 @@
 export const BUSINESS = {
   name: "Raku's Kitchen",
   tagline: "Pure Taste of Nati Style",
+  siteUrl: "https://rakuskitchen.com",
   instagram: "rakus.kitchen",
   instagramUrl: "https://instagram.com/rakus.kitchen",
   phoneDisplay: "+91 96068 88096",
