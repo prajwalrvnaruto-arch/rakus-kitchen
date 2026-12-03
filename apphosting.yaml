@@ -73,6 +73,16 @@ env:
     availability:
       - RUNTIME
 
+  # WhatsApp OTP template configuration (non-secret)
+  - variable: WHATSAPP_OTP_TEMPLATE_NAME
+    value: login_otp
+    availability:
+      - RUNTIME
+  - variable: WHATSAPP_OTP_TEMPLATE_LANG
+    value: en
+    availability:
+      - RUNTIME
+
   # ── Secret Server-Side Variables (Injected via Cloud Secret Manager) ──
   - variable: FIREBASE_ADMIN_PRIVATE_KEY
     secret: FIREBASE_ADMIN_PRIVATE_KEY

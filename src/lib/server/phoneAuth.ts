@@ -44,6 +44,13 @@ function hashOtp(phone10: string, otp: string): string {
     .digest("hex");
 }
 
+function hashesEqual(aHex: string, bHex: string): boolean {
+  const a = Buffer.from(aHex, "hex");
+  const b = Buffer.from(bHex, "hex");
+  if (a.length !== b.length || a.length === 0) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 export class PhoneAuthError extends Error {
   constructor(message: string, public status: number = 400) {
     super(message);
@@ -188,9 +195,9 @@ export async function verifyPhoneOtp(
     throw new PhoneAuthError("Too many incorrect attempts. Please request a new OTP.", 429);
   }
 
-  // Validate OTP hash
+  // Validate OTP hash in constant time
   const submittedHash = hashOtp(digits10, cleanOtp);
-  if (submittedHash !== record.hashedOtp) {
+  if (!hashesEqual(submittedHash, record.hashedOtp)) {
     await docRef.update({ attempts: (record.attempts || 0) + 1 }).catch(() => {});
     const remaining = MAX_ATTEMPTS - (record.attempts + 1);
     throw new PhoneAuthError(

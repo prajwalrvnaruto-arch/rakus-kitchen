@@ -54,11 +54,19 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function maskPhone(phone10: string): string {
+  return `******${phone10.slice(-4)}`;
+}
+
 function requiredEnv(name: string): string {
   const value = process.env[name];
   if (!value) {
-    throw new Error(
-      `${name} is not configured. Set it once WhatsApp Business Platform setup is complete — see whatsapp_otp_migration_plan.md.`,
+    throw new WhatsAppSendError(
+      `${name} is not configured. Set it in environment/Secret Manager.`,
+      -1,
+      false,
+      false,
+      true,
     );
   }
   return value;
@@ -89,7 +97,7 @@ async function postOtpTemplate(
   requestId: string,
 ): Promise<Response> {
   const templateName = process.env.WHATSAPP_OTP_TEMPLATE_NAME || "login_otp";
-  const templateLang = process.env.WHATSAPP_OTP_TEMPLATE_LANG || "en_US";
+  const templateLang = process.env.WHATSAPP_OTP_TEMPLATE_LANG || "en";
   const endpoint = `https://graph.facebook.com/${graphVersion}/${phoneNumberId}/messages`;
 
   return fetchWithTimeout(
@@ -144,18 +152,26 @@ export async function sendWhatsAppOtp(
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
 
-  // Sandbox / test / offline bypass
-  if (!accessToken || !phoneNumberId || TEST_PHONE_NUMBERS.has(phone10) || process.env.NODE_ENV !== "production") {
+  const isProd = process.env.NODE_ENV === "production";
+
+  // Sandbox / test / offline bypass (development & test only)
+  if (!isProd) {
     if (!accessToken || !phoneNumberId) {
       console.warn(
-        `[WhatsApp] WHATSAPP_ACCESS_TOKEN/WHATSAPP_PHONE_NUMBER_ID not set. SIMULATING OTP for +91${phone10}: ${otp}`,
+        `[WhatsApp] WHATSAPP_ACCESS_TOKEN/WHATSAPP_PHONE_NUMBER_ID not set. SIMULATING OTP for ${maskPhone(phone10)}: ${otp}`,
       );
       return { success: true, simulated: true };
     }
     if (TEST_PHONE_NUMBERS.has(phone10)) {
-      console.info(`[WhatsApp] Whitelisted test number +91${phone10}: simulated OTP ${otp}`);
+      console.info(`[WhatsApp] Whitelisted test number ${maskPhone(phone10)}: simulated OTP ${otp}`);
       return { success: true, simulated: true };
     }
+  }
+
+  // Fail closed in production if WhatsApp credentials are missing — never simulate OTPs in prod.
+  if (!accessToken || !phoneNumberId) {
+    console.error("[WhatsApp] CONFIGURATION ERROR — WHATSAPP_ACCESS_TOKEN or WHATSAPP_PHONE_NUMBER_ID is missing.");
+    throw new WhatsAppSendError("WhatsApp OTP service is not configured.", -1, false, false, true);
   }
 
   const graphVersion = requiredEnv("WHATSAPP_GRAPH_API_VERSION");
