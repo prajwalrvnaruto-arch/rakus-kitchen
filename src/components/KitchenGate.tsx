@@ -17,21 +17,29 @@ export function KitchenGate({ children }: { children: React.ReactNode }) {
   const { user, loading, isKitchen, isAdmin, accessResolved } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const isLoginRoute = pathname === "/kitchen/login";
 
   // Redirect in an effect, never during render — redirecting during render
   // triggers React's "update a component while rendering another" warning and
   // races with other navigations (e.g. the page's own Sign out → "/").
-  // Only bounce to login while we're still on a kitchen route: an explicit
+  // Only bounce to login while we're still on a protected kitchen route: an explicit
   // sign-out that navigates away (header "Sign out" → "/") has already left
   // /kitchen, and must not be yanked to /login.
   useEffect(() => {
+    if (isLoginRoute) return;
     // Stand down if the user is deliberately signing out of the kitchen — the
     // header is already navigating to "/", and racing it to /login would cancel
     // that. A genuine signed-out visit (flag not raised) still redirects.
     if (!loading && !user && pathname?.startsWith("/kitchen") && !isKitchenSigningOut()) {
       router.replace("/kitchen/login?next=%2Fkitchen");
     }
-  }, [loading, user, router, pathname]);
+  }, [loading, user, router, pathname, isLoginRoute]);
+
+  // Never gate the login page itself — otherwise unauthenticated users get
+  // stuck on "Loading…" and cannot reach the sign-in form.
+  if (isLoginRoute) {
+    return <>{children}</>;
+  }
 
   // Show a neutral placeholder while anything is still settling:
   //  - auth session restoring (loading)
