@@ -11,6 +11,12 @@ export const dynamic = "force-dynamic";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+function nextDateKey(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return next.toISOString().slice(0, 10);
+}
+
 /**
  * Kitchen prep sheet for one day. Kitchen staff (and admins) only — guarded by
  * requireKitchen. Reads orders with the Admin SDK server-side and returns ONLY
@@ -18,7 +24,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
  * order totals never leave the server, so staff cannot see PII even though the
  * underlying order documents contain it.
  *
- *   GET /api/kitchen/prep?date=YYYY-MM-DD  →  { lunch, dinner }
+ *   GET /api/kitchen/prep?date=YYYY-MM-DD  →  { lunch, dinner, nextDay? }
  */
 export async function GET(request: Request) {
   const auth = await requireKitchen(request);
@@ -30,7 +36,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const snap = await adminDb().collection("orders").where("mealDate", "==", date).get();
+    const db = adminDb();
+    const snap = await db.collection("orders").where("mealDate", "==", date).get();
     // Pull only the fields the prep sheet needs — this is the single point where
     // we decide what leaves the server, so PII simply isn't read into the result.
     const orders = snap.docs.map((d) => {
@@ -41,7 +48,19 @@ export async function GET(request: Request) {
         items: (data.items ?? []) as OrderLineItem[],
       };
     });
-    return NextResponse.json(buildSlotSummaries(orders));
+    const summaries = buildSlotSummaries(orders);
+
+    let nextDay: { date: string; count: number } | undefined;
+    if (summaries.lunch.orderCount === 0 && summaries.dinner.orderCount === 0) {
+      const tomorrow = nextDateKey(date);
+      const nextSnap = await db.collection("orders").where("mealDate", "==", tomorrow).get();
+      const activeCount = nextSnap.docs.filter((d) => d.data().status !== "Cancelled").length;
+      if (activeCount > 0) {
+        nextDay = { date: tomorrow, count: activeCount };
+      }
+    }
+
+    return NextResponse.json({ ...summaries, ...(nextDay ? { nextDay } : {}) });
   } catch (err) {
     console.error("Kitchen prep aggregation error:", err);
     return NextResponse.json(

@@ -20,12 +20,21 @@ export async function requireKitchen(
   request: Request,
 ): Promise<{ uid: string } | NextResponse> {
   let uid: string;
+  let signInProvider: string | undefined;
+  let authProvider: string | undefined;
   try {
-    ({ uid } = await verifyIdToken(request.headers.get("authorization")));
+    ({ uid, signInProvider, authProvider } = await verifyIdToken(request.headers.get("authorization")));
   } catch {
     return NextResponse.json(
       { error: "Unauthorized — sign in as kitchen staff." },
       { status: 401 },
+    );
+  }
+
+  if (signInProvider !== "password" || authProvider === "whatsapp") {
+    return NextResponse.json(
+      { error: "Forbidden — kitchen access requires email and password sign-in." },
+      { status: 403 },
     );
   }
 

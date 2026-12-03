@@ -37,11 +37,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [adminResolved, setAdminResolved] = useState(false);
   const [kitchenResolved, setKitchenResolved] = useState(false);
 
+  // Track whether the signed-in user authenticated via email/password (never phone/WhatsApp OTP).
+  const [isPasswordSession, setIsPasswordSession] = useState(false);
+  const [providerChecked, setProviderChecked] = useState(false);
+
   // Restore the signed-in user (persisted by Firebase across page loads).
   useEffect(() => {
     if (!auth) {
       // Firebase not configured — don't leave the app stuck on "Loading…".
       setLoading(false);
+      setProviderChecked(true);
       return;
     }
     const unsubscribe = onAuthStateChanged(auth, (u) => {
@@ -51,18 +56,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // Admins are granted by a Firestore allowlist doc /admins/{uid}.
-  // Subscribing only while a user is signed in; re-subscribes on user change.
+  useEffect(() => {
+    let cancelled = false;
+    setProviderChecked(false);
+    if (!user) {
+      setIsPasswordSession(false);
+      setProviderChecked(true);
+      return;
+    }
+    user
+      .getIdTokenResult()
+      .then((res) => {
+        if (cancelled) return;
+        const ok = res.signInProvider === "password" && res.claims?.authProvider !== "whatsapp";
+        setIsPasswordSession(ok);
+        setProviderChecked(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setIsPasswordSession(false);
+        setProviderChecked(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // Admins are granted by a Firestore allowlist doc /admins/{uid}, and only for email/password sessions.
+  // Subscribing only while a password-authenticated user is signed in; re-subscribes on user change.
   // Wrapped in retryingListener so a cold page load racing auth-token restore
   // (or a rules-propagation window) recovers on its own instead of sticking
   // isAdmin at false for the rest of the session.
   useEffect(() => {
     setAdminResolved(false);
-    if (!db || !user?.uid) {
+    if (!providerChecked) return undefined;
+    if (!db || !user?.uid || !isPasswordSession) {
       setIsAdmin(false);
-      // No user (or no Firestore) means there is nothing to resolve — a gate
-      // should treat access as settled, not wait forever on the loader.
-      if (!user?.uid) setAdminResolved(true);
+      // No user / non-password user / no Firestore means there is nothing to resolve —
+      // a gate should treat access as settled, not wait forever on the loader.
+      if (!user?.uid || !isPasswordSession) setAdminResolved(true);
       return undefined;
     }
     // Capture the narrowed (non-null) values so they survive the retrying-listener closure.
@@ -81,16 +113,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ),
       (err) => console.warn("admins snapshot: error (non-fatal):", err),
     );
-  }, [user?.uid]);
+  }, [user?.uid, isPasswordSession, providerChecked]);
 
   // Kitchen staff are granted by a separate Firestore allowlist doc
-  // /kitchenStaff/{uid} — entirely independent of /admins. Same live-listener
-  // + retry pattern as isAdmin above.
+  // /kitchenStaff/{uid} — entirely independent of /admins, also password-only.
   useEffect(() => {
     setKitchenResolved(false);
-    if (!db || !user?.uid) {
+    if (!providerChecked) return undefined;
+    if (!db || !user?.uid || !isPasswordSession) {
       setIsKitchen(false);
-      if (!user?.uid) setKitchenResolved(true);
+      if (!user?.uid || !isPasswordSession) setKitchenResolved(true);
       return undefined;
     }
     const firestore = db;
@@ -108,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ),
       (err) => console.warn("kitchenStaff snapshot: error (non-fatal):", err),
     );
-  }, [user?.uid]);
+  }, [user?.uid, isPasswordSession, providerChecked]);
 
   const accessResolved = adminResolved && kitchenResolved;
 

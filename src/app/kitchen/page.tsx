@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { useAuth } from "@/lib/auth-context";
 import { KitchenPrepSlot } from "@/components/KitchenPrepSlot";
 import { beginKitchenSignOut } from "@/components/kitchenSignOut";
 import type { SlotPrepSummary } from "@/lib/kitchenPrep";
@@ -43,10 +44,12 @@ const addDays = (dateStr: string, delta: number) => {
 interface PrepPayload {
   lunch: SlotPrepSummary;
   dinner: SlotPrepSummary;
+  nextDay?: { date: string; count: number };
 }
 
 export default function KitchenPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const [selectedDate, setSelectedDate] = useState<string>(() => dateKey(new Date()));
   const todayKey = useMemo(() => dateKey(new Date()), []);
   const [prep, setPrep] = useState<PrepPayload | null>(null);
@@ -80,9 +83,10 @@ export default function KitchenPage() {
     }
   }, []);
 
-  // Reload whenever the date changes (clears to skeleton), then poll in the
-  // background and refetch when the tab regains focus.
+  // Reload whenever the date or signed-in user changes (clears to skeleton),
+  // then poll in the background and refetch when the tab regains focus.
   useEffect(() => {
+    if (!user) return;
     loadPrep(false);
     const interval = setInterval(() => loadPrep(true), POLL_MS);
     const onFocus = () => loadPrep(true);
@@ -91,7 +95,7 @@ export default function KitchenPage() {
       clearInterval(interval);
       window.removeEventListener("focus", onFocus);
     };
-  }, [selectedDate, loadPrep]);
+  }, [selectedDate, user, loadPrep]);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:py-12">
@@ -147,6 +151,18 @@ export default function KitchenPage() {
             className="btn btn-ghost px-4 py-1.5 text-xs"
           >
             Jump to today
+          </button>
+        </div>
+      )}
+
+      {prep?.nextDay && prep.nextDay.count > 0 && (
+        <div className="mb-5 flex justify-center">
+          <button
+            onClick={() => setSelectedDate(prep.nextDay!.date)}
+            className="rounded-xl border border-turmeric/40 bg-turmeric/10 px-4 py-2 text-sm font-medium text-ink transition hover:bg-turmeric/20"
+          >
+            {prep.nextDay.count} {prep.nextDay.count === 1 ? "order" : "orders"} scheduled for{" "}
+            <span className="font-semibold">{shortDateLabel(prep.nextDay.date)}</span> — View prep sheet →
           </button>
         </div>
       )}

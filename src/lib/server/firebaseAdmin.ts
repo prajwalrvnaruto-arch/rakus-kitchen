@@ -50,12 +50,22 @@ export const adminAuth = () => getAuth(getAdminApp());
  */
 export class AuthTokenError extends Error {}
 
-export async function verifyIdToken(authHeader: string | null): Promise<{ uid: string }> {
+export interface VerifiedToken {
+  uid: string;
+  signInProvider?: string;
+  authProvider?: string;
+}
+
+export async function verifyIdToken(authHeader: string | null): Promise<VerifiedToken> {
   const token = authHeader?.match(/^Bearer (.+)$/)?.[1];
   if (!token) throw new AuthTokenError("Missing Authorization bearer token");
   try {
     const decoded = await adminAuth().verifyIdToken(token);
-    return { uid: decoded.uid };
+    return {
+      uid: decoded.uid,
+      signInProvider: decoded.firebase?.sign_in_provider,
+      authProvider: typeof decoded.authProvider === "string" ? decoded.authProvider : undefined,
+    };
   } catch {
     // Malformed, expired, revoked or wrong-project token: all mean "sign in again".
     throw new AuthTokenError("Invalid or expired Authorization token");

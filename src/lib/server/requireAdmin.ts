@@ -19,12 +19,21 @@ export async function requireAdmin(
   request: Request,
 ): Promise<{ uid: string } | NextResponse> {
   let uid: string;
+  let signInProvider: string | undefined;
+  let authProvider: string | undefined;
   try {
-    ({ uid } = await verifyIdToken(request.headers.get("authorization")));
+    ({ uid, signInProvider, authProvider } = await verifyIdToken(request.headers.get("authorization")));
   } catch {
     return NextResponse.json(
       { error: "Unauthorized — sign in as an admin." },
       { status: 401 },
+    );
+  }
+
+  if (signInProvider !== "password" || authProvider === "whatsapp") {
+    return NextResponse.json(
+      { error: "Forbidden — admin access requires email and password sign-in." },
+      { status: 403 },
     );
   }
 
