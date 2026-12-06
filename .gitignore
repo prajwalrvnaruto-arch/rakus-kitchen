@@ -10,3 +10,4 @@ firebase-debug.log
 
 # Client-supplied business documents and credentials — never commit
 Client_Docs/
+.agent/skills/cashfree-skills/

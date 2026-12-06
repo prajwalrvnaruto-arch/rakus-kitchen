@@ -19,15 +19,15 @@ export const BUSINESS = {
   lng: 77.5985,
   kitchenAddress: "Jambusavari Dinne, JP Nagar 8th Phase, Bengaluru, Karnataka 560078",
   // Food Safety and Standards Authority of India (FSSAI)
-  fssaiNumber: "21224179000000",
-  // GST registration details (TODO: Replace with actual GSTIN from client)
-  gstNumber: "29XXXXXXXXXXXXX", // Karnataka GSTIN format
-  panNumber: "XXXXX0000X", // TODO: Replace with actual PAN
+  fssaiNumber: "21226010005994",
+  // GST registration details
+  gstNumber: "29ARBPY7334D1ZI", // Karnataka GSTIN
+  panNumber: "ARBPY7334D",
   // DPDP Act 2023 & DPDP Rules 2025: Designated Grievance Officer
   grievanceOfficer: {
     name: "Rakesh K.",
     designation: "Data Protection & Grievance Officer",
-    email: "grievance@rakuskitchen.in",
+    email: "grievance@rakuskitchen.com",
     backupEmail: "rakuskitchenblr@gmail.com",
     phone: "+91 96068 88096",
     address: "Jambusavari Dinne, JP Nagar 8th Phase, Bengaluru, Karnataka 560078",

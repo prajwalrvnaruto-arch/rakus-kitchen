@@ -93,6 +93,19 @@ export default function CheckoutPage() {
 
   const submitting = useRef(false);
 
+  // Reset processing state if the user navigates back from Cashfree (_self redirect)
+  // and the browser restores /checkout from the back-forward cache (bfcache).
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        submitting.current = false;
+        setPhase("form");
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+
   const [scriptReady, setScriptReady] = useState(false);
   const [scriptError, setScriptError] = useState(false);
 
@@ -276,11 +289,23 @@ export default function CheckoutPage() {
 
       const cashfree = window.Cashfree({ mode: created.mode });
 
-      // Popup over the page, so Back never leaves the app.
+      // On mobile, Cashfree's _modal renders a full-screen iframe without a
+      // top-level history entry, so swiping Back pops /checkout itself (taking
+      // the user out of the app). Using _self on mobile keeps /checkout in the
+      // browser history stack so Back returns directly to this page, and
+      // Cashfree redirects to /checkout/confirm on completion.
+      const isMobile = window.matchMedia("(max-width: 767px)").matches;
+      const redirectTarget = isMobile ? "_self" : "_modal";
+
       const result = await cashfree.checkout({
         paymentSessionId: created.paymentSessionId,
-        redirectTarget: "_modal",
+        redirectTarget,
       });
+
+      if (redirectTarget === "_self") {
+        // Browser is navigating to Cashfree's hosted checkout page.
+        return;
+      }
 
       if (result && result.error && !result.paymentDetails) {
         // Popup closed or payment failed. The server-side intent stays inert.
