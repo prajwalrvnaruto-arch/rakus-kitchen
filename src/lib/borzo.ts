@@ -15,7 +15,6 @@ export interface BorzoPoint {
 export interface BorzoCreateOrderPayload {
   type?: string;
   matter: string;
-  is_thermobox_required?: boolean;
   points: [BorzoPoint, BorzoPoint];
 }
 
@@ -81,7 +80,6 @@ export interface BorzoCalcPoint {
 export interface BorzoCalculateOrderPayload {
   type?: string;
   matter: string;
-  is_thermobox_required?: boolean;
   points: [BorzoCalcPoint, BorzoCalcPoint];
 }
 
@@ -127,7 +125,6 @@ export async function createBorzoOrder(params: {
   const payload: BorzoCreateOrderPayload = {
     type: "standard",
     matter: `Food Delivery - ${BUSINESS.name} Order #${params.orderId}`,
-    is_thermobox_required: true,
     points: [
       {
         address: DELIVERY_PICKUP.address,
@@ -197,7 +194,6 @@ export async function calculateBorzoDeliveryFee(params: {
   const payload: BorzoCalculateOrderPayload = {
     type: "standard",
     matter: `Food Delivery - ${BUSINESS.name} Order Estimate`,
-    is_thermobox_required: true,
     points: [
       {
         address: DELIVERY_PICKUP.address,
