@@ -1,4 +1,4 @@
-import { BUSINESS } from "./config";
+import { BUSINESS, DELIVERY_PICKUP } from "./config";
 import { toLocal10 } from "./phone";
 import type { Order } from "@/types";
 
@@ -96,9 +96,9 @@ export function buildPorterDeepLink(order: Order): {
   const pickup: PorterLocationData = {
     name: BUSINESS.name,
     phone: BUSINESS.phone,
-    lat: BUSINESS.lat,
-    lng: BUSINESS.lng,
-    addressString: BUSINESS.kitchenAddress,
+    lat: DELIVERY_PICKUP.lat,
+    lng: DELIVERY_PICKUP.lng,
+    addressString: DELIVERY_PICKUP.address,
   };
 
   const dropLat = order.addressComponents?.lat ?? 12.9716;

@@ -13,8 +13,7 @@ export const BUSINESS = {
   delivery: "Delivery across Bangalore",
   readyLunch: "12:30 PM",
   readyDinner: "7:30 PM",
-  // Kitchen geo-coordinates for Porter/Borzo pickup point.
-  // TODO: Confirm exact coordinates with the kitchen.
+  // Kitchen geo-coordinates for public map links / display.
   lat: 12.8892,
   lng: 77.5985,
   kitchenAddress: "Jambusavari Dinne, JP Nagar 8th Phase, Bengaluru, Karnataka 560078",
@@ -33,4 +32,15 @@ export const BUSINESS = {
     address: "Jambusavari Dinne, JP Nagar 8th Phase, Bengaluru, Karnataka 560078",
     slaDays: 15,
   },
+} as const;
+
+/**
+ * Internal cloud-kitchen dispatch pickup location used ONLY for courier
+ * booking/fare estimation (Borzo, Porter) and delivery radius checks.
+ * Never display this address on public customer-facing pages.
+ */
+export const DELIVERY_PICKUP = {
+  lat: 12.859134,
+  lng: 77.579025,
+  address: "2147, 2nd Cross Rd, Phase 2, Royal County, 1st Phase, Gottigere, Bengaluru, Karnataka 560083",
 } as const;

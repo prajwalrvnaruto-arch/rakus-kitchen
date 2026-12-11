@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { BUSINESS } from "./config";
+import { BUSINESS, DELIVERY_PICKUP } from "./config";
 import { toLocal10, toWaIntl } from "./phone";
 
 export interface BorzoPoint {
@@ -15,6 +15,7 @@ export interface BorzoPoint {
 export interface BorzoCreateOrderPayload {
   type?: string;
   matter: string;
+  is_thermobox_required?: boolean;
   points: [BorzoPoint, BorzoPoint];
 }
 
@@ -80,6 +81,7 @@ export interface BorzoCalcPoint {
 export interface BorzoCalculateOrderPayload {
   type?: string;
   matter: string;
+  is_thermobox_required?: boolean;
   points: [BorzoCalcPoint, BorzoCalcPoint];
 }
 
@@ -125,9 +127,10 @@ export async function createBorzoOrder(params: {
   const payload: BorzoCreateOrderPayload = {
     type: "standard",
     matter: `Food Delivery - ${BUSINESS.name} Order #${params.orderId}`,
+    is_thermobox_required: true,
     points: [
       {
-        address: BUSINESS.kitchenAddress,
+        address: DELIVERY_PICKUP.address,
         contact_person: {
           name: BUSINESS.name,
           // Borzo's Business API docs show phone as country code + 10 digits
@@ -194,11 +197,12 @@ export async function calculateBorzoDeliveryFee(params: {
   const payload: BorzoCalculateOrderPayload = {
     type: "standard",
     matter: `Food Delivery - ${BUSINESS.name} Order Estimate`,
+    is_thermobox_required: true,
     points: [
       {
-        address: BUSINESS.kitchenAddress,
-        latitude: BUSINESS.lat,
-        longitude: BUSINESS.lng,
+        address: DELIVERY_PICKUP.address,
+        latitude: DELIVERY_PICKUP.lat,
+        longitude: DELIVERY_PICKUP.lng,
       },
       {
         address: params.dropAddress,

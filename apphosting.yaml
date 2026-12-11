@@ -48,17 +48,15 @@ env:
     availability:
       - BUILD
       - RUNTIME
-  # NOTE: pointed at Borzo's TEST server while using the test BORZO_API_KEY.
-  # Revert to https://robot-in.borzodelivery.com/api/business/1.8 once the
-  # production key is approved.
+  # Borzo Business API 1.8 production endpoint
   - variable: BORZO_API_BASE
-    value: https://robotapitest-in.borzodelivery.com/api/business/1.8
+    value: https://robot-in.borzodelivery.com/api/business/1.8
     availability:
       - RUNTIME
 
-  # Keep sandbox until Cashfree production keys are approved.
+  # Cashfree Payment Gateway environment (production)
   - variable: CASHFREE_ENV
-    value: sandbox
+    value: production
     availability:
       - RUNTIME
 

@@ -9,7 +9,7 @@
 // secondary check for points that are in-state but simply too far (e.g. a
 // Karnataka address near Mysore).
 
-import { BUSINESS } from "@/lib/config";
+import { DELIVERY_PICKUP } from "@/lib/config";
 
 /** Max straight-line distance (km) from the kitchen we treat as serviceable,
  *  once the state check has already passed. */
@@ -61,7 +61,7 @@ export function isWithinServiceArea(
   const state = opts?.state?.trim().toLowerCase();
   if (state && !KARNATAKA_STATE_NAMES.includes(state)) return false;
 
-  const distance = distanceKm(BUSINESS.lat, BUSINESS.lng, lat, lng);
+  const distance = distanceKm(DELIVERY_PICKUP.lat, DELIVERY_PICKUP.lng, lat, lng);
   if (distance <= SERVICE_RADIUS_KM) return true;
 
   const isBengaluruPincode = !!opts?.pincode?.trim().startsWith(BENGALURU_PINCODE_PREFIX);
