@@ -8,6 +8,7 @@ export interface BorzoPoint {
     name: string;
     phone: string;
   };
+  is_order_payment_here?: boolean;
   client_order_id?: string;
   note?: string;
 }
@@ -15,6 +16,7 @@ export interface BorzoPoint {
 export interface BorzoCreateOrderPayload {
   type?: string;
   matter: string;
+  payment_method?: "cash" | "balance" | "bank_card";
   points: [BorzoPoint, BorzoPoint];
 }
 
@@ -125,6 +127,9 @@ export async function createBorzoOrder(params: {
   const payload: BorzoCreateOrderPayload = {
     type: "standard",
     matter: `Food Delivery - ${BUSINESS.name} Order #${params.orderId}`,
+    // Customer pays the delivery fee directly to the courier at drop-off (not
+    // deducted from the kitchen's Borzo balance or collected at pickup).
+    payment_method: "cash",
     points: [
       {
         address: DELIVERY_PICKUP.address,
@@ -134,6 +139,7 @@ export async function createBorzoOrder(params: {
           // (e.g. "918880000001"), not a bare 10-digit local number.
           phone: toWaIntl(BUSINESS.phone) || BUSINESS.phone,
         },
+        is_order_payment_here: false,
         note: "Food order ready for pickup",
       },
       {
@@ -144,6 +150,7 @@ export async function createBorzoOrder(params: {
           // it can't be resolved to a valid Indian mobile at all.
           phone: toWaIntl(params.customerPhone) || params.customerPhone,
         },
+        is_order_payment_here: true,
         client_order_id: params.orderId,
       },
     ],
